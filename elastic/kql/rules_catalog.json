@@ -1,0 +1,34 @@
+[
+  {
+    "rule_id": "superset-bruteforce-login",
+    "name": "Superset - Brute force login",
+    "severity": "high",
+    "mitre_attack_technique": "T1110",
+    "scenario_id": "attack_bruteforce",
+    "kql": "event.dataset : \"superset.nginx_access\" and url.path : \"/api/v1/security/login\" and http.request.method : \"POST\" and http.response.status_code >= 400 and http.response.status_code < 500"
+  },
+  {
+    "rule_id": "superset-unauthorized-dashboard",
+    "name": "Superset - Unauthorized dashboard API access",
+    "severity": "medium",
+    "mitre_attack_technique": "T1190",
+    "scenario_id": "attack_unauthorized_access",
+    "kql": "event.dataset : \"superset.nginx_access\" and url.path : \"/api/v1/dashboard/1\" and (http.response.status_code : 401 or http.response.status_code : 403)"
+  },
+  {
+    "rule_id": "superset-api-abuse",
+    "name": "Superset - API abuse burst",
+    "severity": "medium",
+    "mitre_attack_technique": "T1499",
+    "scenario_id": "attack_api_abuse",
+    "kql": "event.dataset : \"superset.nginx_access\" and url.path : \"/api/v1/dashboard/\" and labels.traffic_type : \"malicious\""
+  },
+  {
+    "rule_id": "superset-injection-probe",
+    "name": "Superset - Injection probe in query parameters",
+    "severity": "high",
+    "mitre_attack_technique": "T1190",
+    "scenario_id": "attack_injection_probe",
+    "kql": "event.dataset : \"superset.nginx_access\" and url.query : \"*%27*\""
+  }
+]

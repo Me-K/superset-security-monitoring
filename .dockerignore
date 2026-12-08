@@ -1,0 +1,6 @@
+**
+!docker/
+!docker/superset/
+!docker/superset/Dockerfile
+!docker/superset/superset_config.py
+!docker/superset/start_superset.sh

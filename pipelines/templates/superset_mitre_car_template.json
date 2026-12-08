@@ -1,0 +1,82 @@
+{
+  "index_patterns": ["superset-mitre-car-*"],
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "@timestamp": { "type": "date" },
+        "event": {
+          "properties": {
+            "dataset": { "type": "keyword" },
+            "module": { "type": "keyword" },
+            "category": { "type": "keyword" },
+            "type": { "type": "keyword" },
+            "outcome": { "type": "keyword" },
+            "duration_seconds": { "type": "float" }
+          }
+        },
+        "service": {
+          "properties": {
+            "name": { "type": "keyword" }
+          }
+        },
+        "observer": {
+          "properties": {
+            "type": { "type": "keyword" },
+            "product": { "type": "keyword" }
+          }
+        },
+        "source": {
+          "properties": {
+            "ip": { "type": "ip" }
+          }
+        },
+        "http": {
+          "properties": {
+            "request": {
+              "properties": {
+                "method": { "type": "keyword" }
+              }
+            },
+            "response": {
+              "properties": {
+                "status_code": { "type": "integer" }
+              }
+            }
+          }
+        },
+        "url": {
+          "properties": {
+            "path": { "type": "wildcard" },
+            "query": { "type": "wildcard" }
+          }
+        },
+        "labels": {
+          "properties": {
+            "traffic_type": { "type": "keyword" },
+            "ground_truth": { "type": "keyword" }
+          }
+        },
+        "security": {
+          "properties": {
+            "is_attack": { "type": "boolean" }
+          }
+        },
+        "mitre_car": {
+          "properties": {
+            "data_model": { "type": "keyword" },
+            "scenario_id": { "type": "keyword" },
+            "test_run_id": { "type": "keyword" },
+            "attack_id": { "type": "keyword" },
+            "technique_id": { "type": "keyword" }
+          }
+        },
+        "message": { "type": "wildcard" }
+      }
+    }
+  }
+}
