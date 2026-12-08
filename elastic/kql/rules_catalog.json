@@ -29,6 +29,6 @@
     "severity": "high",
     "mitre_attack_technique": "T1190",
     "scenario_id": "attack_injection_probe",
-    "kql": "event.dataset : \"superset.nginx_access\" and url.query : \"*%27*\""
+    "kql": "event.dataset : \"superset.nginx_access\" and security.suspicious_query : true"
   }
 ]

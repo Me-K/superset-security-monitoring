@@ -50,7 +50,7 @@ Version seuil conseillee:
 KQL:
 ```kql
 event.dataset : "superset.nginx_access" and
-url.query : "*%27*"
+security.suspicious_query : true
 ```
 
 ## Regle 5 - Correlation attack ground truth

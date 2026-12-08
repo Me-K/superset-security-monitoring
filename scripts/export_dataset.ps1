@@ -2,7 +2,7 @@ param(
   [string]$IndexPattern = "superset-mitre-car-*",
   [string]$OutputDir = "dataset/transformed",
   [string]$AnnotationDir = "dataset/annotations",
-  [int]$MaxDocs = 10000,
+  [ValidateRange(1, 10000)][int]$MaxDocs = 10000,
   [string]$TestRunId = "",
   [string]$ElasticUser = "elastic",
   [Parameter(Mandatory = $true)][string]$ElasticPassword
@@ -43,22 +43,22 @@ $response = Invoke-RestMethod `
   -Method Post `
   -Uri "http://localhost:9200/$IndexPattern/_search" `
   -Headers $elasticHeaders `
+  -TimeoutSec 30 `
   -Body ($searchBody | ConvertTo-Json -Depth 20) `
   -ContentType "application/json"
 
-$hits = @($response.hits.hits)
-if ($hits.Count -eq 0) {
-  Write-Warning "Aucun document trouve dans $IndexPattern"
-  exit 0
+function Write-JsonLines([string]$Path, [object[]]$Documents) {
+  $lines = [string[]]@($Documents | ForEach-Object { ConvertTo-Json -InputObject $_ -Depth 25 -Compress })
+  [IO.File]::WriteAllLines($Path, $lines)
 }
 
-$documents = $hits | ForEach-Object { $_._source }
+$documents = @($response.hits.hits | ForEach-Object { $_._source })
 
 $jsonPath = Join-Path $outDir "superset_mitre_car_dataset.json"
 $ndjsonPath = Join-Path $outDir "superset_mitre_car_dataset.ndjson"
 
-$documents | ConvertTo-Json -Depth 25 | Set-Content -Path $jsonPath -Encoding utf8
-$documents | ForEach-Object { $_ | ConvertTo-Json -Depth 25 -Compress } | Set-Content -Path $ndjsonPath -Encoding utf8
+[IO.File]::WriteAllText($jsonPath, (ConvertTo-Json -InputObject $documents -Depth 25))
+Write-JsonLines $ndjsonPath $documents
 
 $normalDocs = @($documents | Where-Object { $_.labels -and $_.labels.ground_truth -eq "normal" })
 $attackDocs = @($documents | Where-Object { $_.labels -and $_.labels.ground_truth -eq "attack" })
@@ -66,10 +66,10 @@ $attackDocs = @($documents | Where-Object { $_.labels -and $_.labels.ground_trut
 $normalPath = Join-Path $outDir "superset_mitre_car_normal.ndjson"
 $attackPath = Join-Path $outDir "superset_mitre_car_attack.ndjson"
 
-$normalDocs | ForEach-Object { $_ | ConvertTo-Json -Depth 25 -Compress } | Set-Content -Path $normalPath -Encoding utf8
-$attackDocs | ForEach-Object { $_ | ConvertTo-Json -Depth 25 -Compress } | Set-Content -Path $attackPath -Encoding utf8
+Write-JsonLines $normalPath $normalDocs
+Write-JsonLines $attackPath $attackDocs
 
-$annotations = $documents | Where-Object { $_.mitre_car -and $_.mitre_car.attack_id } | ForEach-Object {
+$annotations = @($documents | Where-Object { $_.mitre_car -and $_.mitre_car.attack_id } | ForEach-Object {
   [PSCustomObject]@{
     timestamp = $_.'@timestamp'
     source_ip = if ($_.source) { $_.source.ip } else { $null }
@@ -82,13 +82,19 @@ $annotations = $documents | Where-Object { $_.mitre_car -and $_.mitre_car.attack
     test_run_id = $_.mitre_car.test_run_id
     ground_truth = if ($_.labels) { $_.labels.ground_truth } else { $null }
   }
-}
+})
 
 $annotationCsvPath = Join-Path $annDir "superset_attack_annotations.csv"
 $annotationJsonPath = Join-Path $annDir "superset_attack_annotations.json"
 
-$annotations | Export-Csv -Path $annotationCsvPath -NoTypeInformation -Encoding UTF8
-$annotations | ConvertTo-Json -Depth 10 | Set-Content -Path $annotationJsonPath -Encoding utf8
+if ($annotations.Count) {
+  $annotations | Export-Csv -Path $annotationCsvPath -NoTypeInformation -Encoding UTF8
+} else {
+  [IO.File]::WriteAllLines($annotationCsvPath, [string[]]@(
+    'timestamp,source_ip,method,path,status_code,scenario_id,attack_id,technique_id,test_run_id,ground_truth'
+  ))
+}
+[IO.File]::WriteAllText($annotationJsonPath, (ConvertTo-Json -InputObject $annotations -Depth 10))
 
 $manifest = [PSCustomObject]@{
   exported_at = (Get-Date).ToString("o")
@@ -97,10 +103,11 @@ $manifest = [PSCustomObject]@{
   total_documents = $documents.Count
   normal_documents = $normalDocs.Count
   attack_documents = $attackDocs.Count
-  annotation_rows = @($annotations).Count
+  unknown_documents = $documents.Count - $normalDocs.Count - $attackDocs.Count
+  annotation_rows = $annotations.Count
 }
 
-$manifest | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $outDir "dataset_manifest.json") -Encoding utf8
+[IO.File]::WriteAllText((Join-Path $outDir "dataset_manifest.json"), (ConvertTo-Json -InputObject $manifest -Depth 5))
 
 Write-Host "Export termine."
 Write-Host "Total: $($documents.Count) | normal: $($normalDocs.Count) | attack: $($attackDocs.Count)"

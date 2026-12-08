@@ -63,7 +63,8 @@
         },
         "security": {
           "properties": {
-            "is_attack": { "type": "boolean" }
+            "is_attack": { "type": "boolean" },
+            "suspicious_query": { "type": "boolean" }
           }
         },
         "mitre_car": {
