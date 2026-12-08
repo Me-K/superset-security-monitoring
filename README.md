@@ -1,6 +1,6 @@
 # Supervision de sécurité d’Apache Superset
 
-Projet individuel de cybersécurité. Ce laboratoire suit une requête HTTP adressée à Apache Superset, du journal Nginx à l’événement indexé dans Elasticsearch. Kibana sert à explorer les signaux et Jaeger à consulter les traces OpenTelemetry.
+Projet individuel de cybersécurité réalisé par [Me-K](https://github.com/Me-K). Ce laboratoire suit une requête HTTP adressée à Apache Superset, du journal Nginx à l’événement indexé dans Elasticsearch. Kibana sert à explorer les signaux et Jaeger à consulter les traces OpenTelemetry.
 
 ```mermaid
 flowchart LR
