@@ -1,12 +1,11 @@
-# Regles de detection Elastic (KQL)
+# Règles de détection Elastic
 
-Index cible: `superset-mitre-car-*`
+Les quatre requêtes KQL ciblent les journaux Nginx dans `superset-mitre-car-*`. Le [catalogue](rules_catalog.json) est chargé par le [script d’import Kibana](../../scripts/import_kibana_rules.ps1). Le [README](../../README.md) décrit le lancement du laboratoire et l’import.
 
-## Regle 1 - Brute force login
-- Scenario cible: `attack_bruteforce`
-- ATT&CK: `T1110`
+## Échecs d’authentification
 
-KQL:
+Cette requête sélectionne les réponses 4xx à la route de connexion. Un échec isolé peut correspondre à une erreur de saisie.
+
 ```kql
 event.dataset : "superset.nginx_access" and
 url.path : "/api/v1/security/login" and
@@ -14,58 +13,43 @@ http.request.method : "POST" and
 http.response.status_code >= 400 and http.response.status_code < 500
 ```
 
-Version seuil conseillee (Elastic Security):
-- Group by `source.ip`
-- Trigger si `count >= 10` sur `1m`
+Pour étudier la répétition des échecs (ATT&CK `T1110`), il est possible de créer une règle à seuil qui regroupe les événements par `source.ip` et se déclenche à partir de dix échecs en une minute.
 
-## Regle 2 - Acces API non autorise
-- Scenario cible: `attack_unauthorized_access`
+## Accès refusé à un tableau de bord
 
-KQL:
+Cette requête isole les réponses 401 et 403 sur la route du tableau de bord utilisée dans le laboratoire.
+
 ```kql
 event.dataset : "superset.nginx_access" and
 url.path : "/api/v1/dashboard/1" and
 (http.response.status_code : 401 or http.response.status_code : 403)
 ```
 
-## Regle 3 - Abus d'API / enumeration
-- Scenario cible: `attack_api_abuse`
-- ATT&CK: `T1499`
+## Trafic API annoté dans le laboratoire
 
-KQL:
+Cette requête dépend de l’annotation `labels.traffic_type` sur la route de liste des tableaux de bord. Pour mesurer la fréquence d’accès, utiliser une règle à seuil sur le volume de requêtes par source.
+
 ```kql
 event.dataset : "superset.nginx_access" and
 url.path : "/api/v1/dashboard/" and
 labels.traffic_type : "malicious"
 ```
 
-Version seuil conseillee:
-- Group by `source.ip`
-- Trigger si `count >= 100` sur `2m`
+## Indice heuristique dans les paramètres d’URL
 
-## Regle 4 - Probe injection HTTP
-- Scenario cible: `attack_injection_probe`
-- ATT&CK: `T1190`
+Le champ booléen `security.suspicious_query` est renseigné par le pipeline Logstash. Il peut aussi apparaître sur une requête légitime, par exemple si un paramètre contient une apostrophe encodée.
 
-KQL:
 ```kql
 event.dataset : "superset.nginx_access" and
 security.suspicious_query : true
 ```
 
-## Regle 5 - Correlation attack ground truth
-Utilisee pour valider la couverture de detection sur dataset annote.
+## Évaluer les résultats sur des événements annotés
 
-KQL:
+Dans Discover, utiliser cette requête pour retrouver les événements annotés comme des attaques.
+
 ```kql
 labels.ground_truth : "attack"
 ```
 
-## Validation recommandee
-
-1. Filtrer par `mitre_car.test_run_id` pour isoler un run.
-2. Comparer les detections par `mitre_car.attack_id`.
-3. Mesurer:
-- TP: detection sur `labels.ground_truth=attack`
-- FP: detection sur `labels.ground_truth=normal`
-- FN: attaques non detectees
+Filtrer par `mitre_car.test_run_id` pour isoler une session de test. Comparer les événements retenus par la règle aux étiquettes `attack` et `normal` pour compter les vrais et faux positifs, ainsi que les événements `attack` manqués. Les événements `unknown` restent hors de ce calcul.
